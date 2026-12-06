@@ -1,0 +1,7 @@
+*.app/
+*.dylib
+*.zip
+BNNSCompat.c
+local-build-receipt.json
+__pycache__/
+.DS_Store
