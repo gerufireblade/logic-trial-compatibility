@@ -118,3 +118,10 @@ The reproduction commands above expect an **unpatched original** at the source
 path. They will intentionally reject the repaired app now installed there.
 Restore your original backup to reproduce the repair; do not weaken the hash
 checks. Keep any rollback copy until you no longer need it.
+
+## Automatic startup reminder
+
+[Logic Auto OK](auto-ok/README.md) is a separate, small Swift helper that
+dismisses only the normal active-trial reminder. Its source, build instructions,
+permission requirements and removal steps are included. It does not extend or
+reset the trial, and it is not another copy of Logic Pro.
