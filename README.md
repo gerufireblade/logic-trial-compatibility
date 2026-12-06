@@ -105,3 +105,16 @@ limits, inferred buffer capacities and shared graph state deserve further
 testing for stability, real-time behavior and concurrency.
 
 See [ATTRIBUTION.md](ATTRIBUTION.md) for upstream sources and licensing.
+
+## Keeping one installed app
+
+After the successful repair, the working copy was moved to
+`/Applications/Logic Pro.app`; the extra workspace app no longer exists. The
+broken original was moved to Trash through Finder, and the trial installer
+disk was ejected. The relocated app was launched again and reached the project
+chooser with the same 38-day trial notice. Trash was not emptied.
+
+The reproduction commands above expect an **unpatched original** at the source
+path. They will intentionally reject the repaired app now installed there.
+Restore your original backup to reproduce the repair; do not weaken the hash
+checks. Keep any rollback copy until you no longer need it.
