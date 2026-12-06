@@ -1,78 +1,89 @@
-# Logic Auto OK
+# Open Logic Pro + Auto OK
 
-A small native Swift/AppKit menu-bar helper. It starts when you log in and
-listens for Logic Pro launch/activation events. For up to two minutes after
-each event, it checks every half-second for the exact active-trial reminder
-and presses its OK button once. It does not launch Logic by itself.
+Use **Open Logic Pro** on the Desktop to start Logic with automatic dismissal
+of its active-trial reminder. Neither component has a menu-bar icon, login
+item, or permanent background watcher. Both exit after their startup work.
+There is one actual Logic installation at `/Applications/Logic Pro.app`.
 
-It is separate from the BNNS compatibility repair. There is only one installed
-Logic Pro app; this helper is approximately 145 KB, not another Logic copy.
-You can continue opening Logic normally through its Dock icon or project files.
+## How startup works
 
-## Matching and permissions
+1. Open the separate `Open Logic Pro.app` shortcut.
+2. If Logic is closed, the shortcut opens `~/Applications/Logic Auto OK.app`
+   in the background, then opens `/Applications/Logic Pro.app` normally.
+3. The shortcut exits once Logic has been opened.
+4. Auto OK presses OK only on the exact English active-trial reminder and exits.
+   It also exits on timeout or if Logic quits. If the project chooser appears
+   without a reminder, it exits without clicking anything.
+5. If Logic was already running, the shortcut only brings it forward and exits;
+   it does not start the helper.
 
-The helper targets only bundle identifier `com.apple.logic10`, traverses only
-alert/dialog windows, requires the full English active-trial message with a
-positive day count, and requires exactly one button titled OK. It leaves
-expired-trial notices, save prompts, purchase flows and license dialogs alone.
-It never resets trial data, changes expiration or alters licensing checks.
+**Opening Logic directly or double-clicking a project bypasses this shortcut.**
+In that case, click the trial reminder manually. Use the Desktop shortcut first
+for the automatic flow, then open the desired project within Logic.
 
-It needs macOS Accessibility permission to inspect the dialog and press the
-button. That OS permission is broad even though this implementation uses it
-narrowly. The helper has no network code and saves no project or dialog content.
-Its small menu-bar icon provides Permission and status and Quit commands.
+This setup uses persistent files and an OS-managed Accessibility grant; it
+does not depend on a Terminal session or a process surviving a restart. An
+actual reboot with this final separate-launcher setup has not yet been tested.
+
+## Trial and permission behavior
+
+Auto OK targets bundle identifier `com.apple.logic10`, traverses only alert
+windows, requires the full English active-trial message with a positive day
+count, and requires exactly one OK button. It ignores expired-trial notices,
+save prompts, purchases and license dialogs. Trial expiration is unchanged.
+
+Accessibility permission is required for `Logic Auto OK.app`. The OS grant is
+broad even though the code uses it narrowly. The helper has no network code
+and does not save project/dialog contents. If permission is missing, it shows
+a setup window instead of clicking. Enable its entry, then click Done.
 
 ## Build and install
 
-Requirements: Apple Silicon, macOS 13 or later, Apple command-line developer
-tools with Swift and a macOS SDK. From this directory:
+Requires Apple Silicon, macOS 13+, Python 3, Apple Swift and a macOS SDK:
 
 ```sh
 zsh build.sh
 ```
 
-The build creates `build/Logic Auto OK.app`, signs it locally and runs eight
-matching checks, including rejection of zero-day, expired-trial, save and
-license messages. Review `main.swift` before running the helper.
+The build produces both small apps, ad-hoc signs them, checks their signatures,
+and runs eight reminder-matching checks. The Logic icon is copied from your
+own installed app if present; no Apple app/icon binaries are stored here.
+Review `main.swift` and `OpenLogic.swift` before running the apps.
 
-1. Copy the built app to `~/Applications/Logic Auto OK.app`.
-2. Open it and enable **Logic Auto OK** under System Settings → Privacy &
-   Security → Accessibility (called Device Control and Data Access on the
-   tested Mac). Use the app's settings button to reach that page.
-3. Its status should change to Ready. Click Done.
-4. Add that exact app under System Settings → General → Login Items &
-   Extensions → Open at Login.
-5. Open Logic normally. The active-trial reminder should close automatically.
+- Put `build/Logic Auto OK.app` at `~/Applications/Logic Auto OK.app`.
+- Put `build/Open Logic Pro.app` on the Desktop.
+- Open the helper once to enable/verify Accessibility permission, if required.
+- Remove any old Logic Auto OK entry from Open at Login. No LaunchAgent or
+  login item is required by this version.
+- Use the Desktop app for subsequent launches, including after logging in again.
 
-After rebuilding/replacing an ad-hoc signed helper, macOS may require refreshing
-its Accessibility permission. Do not copy a second installed helper elsewhere.
+After rebuilding the helper, macOS may retain a stale grant. Remove only its
+Accessibility entry and re-add the exact installed helper, then enable it.
+This may require native Touch ID/password approval. Do not modify the TCC database.
 
-## Verified behavior
+## Verified result
 
-On 2026-12-06, version 1.0.0 was installed at
-`~/Applications/Logic Auto OK.app`, its Accessibility permission was enabled,
-and the status read Ready. Logic 11.2.2 was launched from Applications and
-reached Choose a Project without a manual click on the trial reminder. The
-helper was then visibly confirmed in Open at Login. A full logout/login cycle
-was not performed. The trial's expiration remains unchanged.
+On 2026-12-06, with the original Logic startup configuration restored, the
+separate launcher opened Logic 11.2.2 to Choose a Project without a manual
+trial-dialog click. The app inventory then showed Logic running, with neither
+Auto OK nor the launcher remaining active. Eight matching checks passed.
+The installed launcher was subsequently moved from user Applications to Desktop;
+it uses fixed targets for Logic and the helper and does not rely on its own path.
 
-An initial LaunchAgent setup was replaced with the native Open at Login entry;
-the unused LaunchAgent file was removed. No LaunchAgent is required.
+An earlier experiment changed Logic's own startup executable. It was rolled
+back after launch problems; **do not install an internal startup wrapper or
+change Logic's CFBundleExecutable**. The final separate launcher does neither.
 
 ## Disable or remove
 
-1. Choose Quit from the helper's menu-bar icon.
-2. Remove Logic Auto OK from Open at Login.
-3. Turn off/remove its Accessibility entry.
-4. Move `~/Applications/Logic Auto OK.app` to Trash if you no longer want it.
+Quit Logic normally when finished. Move the Desktop launcher and
+`~/Applications/Logic Auto OK.app` to Trash and remove the helper's Accessibility
+entry. Logic remains independently usable, with its normal manual reminder.
 
-Logic itself will continue working, with the normal manual OK reminder.
+## Limits
 
-## Limitations
-
-Only the exact English message is supported. Changed wording, app identity or
-macOS accessibility behavior can cause it to do nothing. The helper waits only
-two minutes per launch/activation, then stops checking until another event.
-It cannot operate after quitting the helper until it is opened again or the
-next login starts it. No hidden purchase, license or expired-trial bypass is
-implemented.
+The helper waits up to 10 seconds for Logic to appear and up to 120 seconds
+for its reminder. It supports the exact English dialog. Changed wording or
+macOS accessibility behavior can cause it to do nothing. If you bypass the
+launcher, it does not start automatically. No trial extension, reset or
+expired-trial bypass is implemented.
