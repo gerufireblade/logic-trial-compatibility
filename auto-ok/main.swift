@@ -31,7 +31,6 @@ func axValue(_ element: AXUIElement, _ attribute: CFString) -> CFTypeRef? {
 }
 
 final class ReminderHelper: NSObject, NSApplicationDelegate {
-    var statusItem: NSStatusItem!
     var timer: Timer?
     var deadline = Date.distantPast
     var currentPID: pid_t = 0
@@ -47,49 +46,47 @@ final class ReminderHelper: NSObject, NSApplicationDelegate {
             NSApp.terminate(nil)
             return
         }
-        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        statusItem.button?.image = NSImage(systemSymbolName: "checkmark.bubble", accessibilityDescription: "Logic Auto OK")
-        let menu = NSMenu()
-        let heading = NSMenuItem(title: "Logic Auto OK", action: nil, keyEquivalent: "")
-        heading.isEnabled = false
-        menu.addItem(heading)
-        menu.addItem(NSMenuItem(title: "Permission and status…", action: #selector(showSetup), keyEquivalent: ""))
-        menu.addItem(NSMenuItem(title: "Quit", action: #selector(quit), keyEquivalent: "q"))
-        for item in menu.items { item.target = self }
-        statusItem.menu = menu
-        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(appChanged(_:)), name: NSWorkspace.didLaunchApplicationNotification, object: nil)
-        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(appChanged(_:)), name: NSWorkspace.didActivateApplicationNotification, object: nil)
-        if !AXIsProcessTrusted() { showSetup() }
-        watchCurrentLogic()
-    }
-
-    @objc func appChanged(_ notification: Notification) {
-        guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
-              app.bundleIdentifier == bundleID else { return }
-        watch(app)
+        if !AXIsProcessTrusted() { showSetup() } else { watchCurrentLogic() }
     }
 
     func watchCurrentLogic() {
-        if let logic = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first { watch(logic) }
+        if let logic = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first {
+            watch(logic)
+        } else {
+            deadline = Date().addingTimeInterval(10)
+            timer?.invalidate()
+            timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+                guard let self = self else { return }
+                if let logic = NSRunningApplication.runningApplications(withBundleIdentifier: self.bundleID).first {
+                    self.watch(logic)
+                } else if Date() >= self.deadline {
+                    NSApp.terminate(nil)
+                }
+            }
+        }
     }
 
     func watch(_ app: NSRunningApplication) {
         currentPID = app.processIdentifier
         deadline = Date().addingTimeInterval(120)
         timer?.invalidate()
-        checkReminder()
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.checkReminder() }
     }
 
     func checkReminder() {
         guard Date() < deadline, let running = NSRunningApplication(processIdentifier: currentPID), !running.isTerminated else {
             timer?.invalidate(); timer = nil
+            NSApp.terminate(nil)
             return
         }
         guard running.bundleIdentifier == bundleID, AXIsProcessTrusted() else { return }
         let app = AXUIElementCreateApplication(currentPID)
         AXUIElementSetMessagingTimeout(app, 0.3)
         guard let windows = axValue(app, kAXWindowsAttribute as CFString) as? [AXUIElement] else { return }
+        if windows.contains(where: { (axValue($0, kAXTitleAttribute as CFString) as? String) == "Choose a Project" }) {
+            NSApp.terminate(nil)
+            return
+        }
         for window in windows {
             let role = axValue(window, kAXRoleAttribute as CFString) as? String ?? ""
             let subrole = axValue(window, kAXSubroleAttribute as CFString) as? String ?? ""
@@ -112,6 +109,7 @@ final class ReminderHelper: NSObject, NSApplicationDelegate {
             guard buttons.count == 1, isActiveTrialReminder(texts.joined(separator: " ")) else { continue }
             if AXUIElementPerformAction(buttons[0], kAXPressAction as CFString) == .success {
                 timer?.invalidate(); timer = nil
+                NSApp.terminate(nil)
                 return
             }
         }
@@ -144,7 +142,7 @@ final class ReminderHelper: NSObject, NSApplicationDelegate {
 
     func updateStatus() {
         setupLabel?.stringValue = AXIsProcessTrusted()
-            ? "Ready. When Logic Pro opens, this helper clicks OK only on the exact active-trial reminder. It does not change the trial expiration."
+            ? "Ready. This helper runs only during Logic startup and quits after clicking OK. It has no menu-bar icon and does not change the trial expiration."
             : "Enable Logic Auto OK in Privacy & Security → Accessibility. It will click OK only on Logic Pro’s active-trial startup reminder. Your trial expires normally."
     }
 
